@@ -1,7 +1,19 @@
 import { useState } from 'react';
-import { Button, MenuItem, Paper, Select, TextField } from '@mui/material';
+import {
+  Box,
+  Button,
+  MenuItem,
+  Paper,
+  Select,
+  Stack,
+  TableCell,
+  TableRow,
+  TextField,
+  Typography,
+} from '@mui/material';
 import { Link } from 'react-router';
 import { useApp } from '../../Hooks/useApp';
+import { setRequestStatus } from '../../data';
 import {
   DataTable,
   Metric,
@@ -15,7 +27,7 @@ export function AdminDashboard() {
   const requestStatuses = ['Pending', 'Accepted', 'In transit', 'Delivered'];
   return (
     <Page title="Network overview" subtitle="A clear view of the whole DROP network.">
-      <div className="metric-grid">
+      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', md: 'repeat(4, minmax(0, 1fr))' }, gap: 2 }}>
         <Metric
           label="TOTAL USERS"
           value={data.users.length}
@@ -40,31 +52,35 @@ export function AdminDashboard() {
           detail="All-time network"
           icon="✓"
         />
-      </div>
-      <div className="dashboard-grid">
-        <Paper className="panel">
+      </Box>
+      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'repeat(2, minmax(0, 1fr))' }, gap: 2 }}>
+        <Paper variant="outlined" sx={{ p: { xs: 2, md: 2.5 } }}>
           <SectionTitle title="Delivery pipeline" note="Requests by current status" />
-          <div className="health-items">
+          <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 1.5 }}>
             {requestStatuses.map((status) => (
-              <span key={status}>
-                {status}
-                <b>{data.requests.filter((request) => request.status === status).length}</b>
-              </span>
+              <Paper key={status} variant="outlined" sx={{ p: 1.5, bgcolor: 'primary.light' }}>
+                <Typography variant="body2" color="text.secondary">{status}</Typography>
+                <Typography variant="h5" sx={{ mt: 0.5 }}>
+                  {data.requests.filter((request) => request.status === status).length}
+                </Typography>
+              </Paper>
             ))}
-          </div>
+          </Box>
         </Paper>
-        <Paper className="panel">
+        <Paper variant="outlined" sx={{ p: { xs: 2, md: 2.5 } }}>
           <SectionTitle title="Needs attention" />
-          <p>{data.suppliers.filter((s) => !s.verified).length} suppliers awaiting verification</p>
-          <Button component={Link} to="/admin/suppliers">
-            Review suppliers →
-          </Button>
-          <p>{data.complaints.filter((c) => c.status === 'Open').length} open complaints</p>
-          <Button component={Link} to="/admin/complaints">
-            Review complaints →
-          </Button>
+          <Stack spacing={1.5} alignItems="flex-start">
+            <Typography variant="body1">
+              {data.suppliers.filter((s) => !s.verified).length} suppliers awaiting verification
+            </Typography>
+            <Button component={Link} to="/admin/suppliers">Review suppliers</Button>
+            <Typography variant="body1">
+              {data.complaints.filter((c) => c.status === 'Open').length} open complaints
+            </Typography>
+            <Button component={Link} to="/admin/complaints">Review complaints</Button>
+          </Stack>
         </Paper>
-      </div>
+      </Box>
     </Page>
   );
 }
@@ -93,15 +109,15 @@ export function AdminTable({ kind }) {
   }[kind];
   return (
     <Page title={title} subtitle={`Manage ${title.toLowerCase()} across the DROP network.`}>
-      <div className="toolbar-filter">
+      <Box sx={{ display: 'flex', mb: 2 }}>
         <TextField
           size="small"
           placeholder={`Search ${title.toLowerCase()}...`}
           value={q}
           onChange={(e) => setQ(e.target.value)}
         />
-      </div>
-      <Paper className="panel">
+      </Box>
+      <Paper variant="outlined" sx={{ p: { xs: 1, md: 2 }, overflow: 'hidden' }}>
         <DataTable
           headers={
             kind === 'users'
@@ -115,16 +131,16 @@ export function AdminTable({ kind }) {
         >
           {kind === 'users'
             ? rows.map((x) => (
-                <tr key={x.id}>
-                  <td>
-                    <b>{x.name}</b>
-                    <small>{x.email}</small>
-                  </td>
-                  <td>{x.role}</td>
-                  <td>
+                <TableRow key={x.id}>
+                  <TableCell>
+                    <Typography variant="subtitle2">{x.name}</Typography>
+                    <Typography variant="body2" color="text.secondary">{x.email}</Typography>
+                  </TableCell>
+                  <TableCell>{x.role}</TableCell>
+                  <TableCell>
                     <Status value={x.active ? 'Active' : 'Suspended'} />
-                  </td>
-                  <td>
+                  </TableCell>
+                  <TableCell>
                     <Button
                       size="small"
                       onClick={() =>
@@ -138,21 +154,21 @@ export function AdminTable({ kind }) {
                     >
                       {x.active ? 'Suspend' : 'Activate'}
                     </Button>
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               ))
             : kind === 'suppliers'
               ? rows.map((x) => (
-                  <tr key={x.id}>
-                    <td>
-                      <b>{x.name}</b>
-                    </td>
-                    <td>${x.price}</td>
-                    <td>{x.capacity} gal</td>
-                    <td>
+                  <TableRow key={x.id}>
+                    <TableCell>
+                      <Typography variant="subtitle2">{x.name}</Typography>
+                    </TableCell>
+                    <TableCell>${x.price}</TableCell>
+                    <TableCell>{x.capacity} gal</TableCell>
+                    <TableCell>
                       <Status value={x.verified ? 'Verified' : 'Unverified'} />
-                    </td>
-                    <td>
+                    </TableCell>
+                    <TableCell>
                       <Button
                         size="small"
                         onClick={() =>
@@ -166,19 +182,19 @@ export function AdminTable({ kind }) {
                       >
                         {x.verified ? 'Revoke' : 'Verify'}
                       </Button>
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 ))
               : kind === 'requests'
                 ? rows.map((x) => (
-                    <tr key={x.id}>
-                      <td>{x.id}</td>
-                      <td>{data.users.find((u) => u.id === x.userId)?.name}</td>
-                      <td>
+                    <TableRow key={x.id}>
+                      <TableCell>{x.id}</TableCell>
+                      <TableCell>{data.users.find((u) => u.id === x.userId)?.name}</TableCell>
+                      <TableCell>
                         {data.suppliers.find((s) => s.id === x.supplierId)?.name || 'Unassigned'}
-                      </td>
-                      <td>{x.gallons} gal</td>
-                      <td>
+                      </TableCell>
+                      <TableCell>{x.gallons} gal</TableCell>
+                      <TableCell>
                         <Select
                           size="small"
                           value={x.status}
@@ -186,7 +202,7 @@ export function AdminTable({ kind }) {
                             change(
                               'requests',
                               x.id,
-                              (r) => ({ ...r, status: e.target.value }),
+                              (r) => setRequestStatus(r, e.target.value),
                               'Delivery status updated.',
                             )
                           }
@@ -199,18 +215,21 @@ export function AdminTable({ kind }) {
                             ),
                           )}
                         </Select>
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ))
                 : rows.map((x) => (
-                    <tr key={x.id}>
-                      <td>{x.id}</td>
-                      <td>{x.subject}</td>
-                      <td>{data.users.find((u) => u.id === x.userId)?.name}</td>
-                      <td>
+                    <TableRow key={x.id}>
+                      <TableCell>{x.id}</TableCell>
+                      <TableCell>
+                        <Typography variant="subtitle2">{x.subject}</Typography>
+                        <Typography variant="body2" color="text.secondary">{x.description}</Typography>
+                      </TableCell>
+                      <TableCell>{data.users.find((u) => u.id === x.userId)?.name}</TableCell>
+                      <TableCell>
                         <Status value={x.status} />
-                      </td>
-                      <td>
+                      </TableCell>
+                      <TableCell>
                         <Button
                           size="small"
                           onClick={() =>
@@ -224,8 +243,8 @@ export function AdminTable({ kind }) {
                         >
                           {x.status === 'Open' ? 'Resolve' : 'Reopen'}
                         </Button>
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ))}
         </DataTable>
       </Paper>

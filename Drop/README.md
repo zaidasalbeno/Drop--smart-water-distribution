@@ -9,7 +9,7 @@ npm install
 npm run dev
 ```
 
-Use `npm run build` to create a production build and `npm run lint` to check the source.
+Use `npm run build` to create a production build, `npm run lint` to check the source, and `npm test` to run the matching, distance, date, and request-priority checks.
 
 ## Local demo admin
 
@@ -23,7 +23,8 @@ The app saves accounts and records in this browser's LocalStorage. Passwords are
 ## Main features
 
 - Household tank tracking and refill requests.
-- Supplier listings, search, availability and capacity checks.
+- Supplier listings, search, availability, capacity, and approximate straight-line distance matching. Household and supplier locations can be entered in Profile or captured with the device location button.
+- Household complaints with status tracking for the admin team.
 - Supplier request handling and delivery history.
 - Admin review of users, suppliers, requests, and complaints.
 - Role based routes and responsive layouts.
@@ -35,5 +36,6 @@ The app saves accounts and records in this browser's LocalStorage. Passwords are
 - `src/data.js` - initial demo account and request/supplier ranking helpers.
 - `src/Pages/` - public, auth, household, supplier, and admin screens.
 - `src/components/` - shared layout and interface components.
-- `src/styles/` - landing, portal, responsive, and theme styles.
-- `src/Theam/Theam.js` - Material UI theme.
+- `src/Theam/Theam.js` - Material UI theme and shared component defaults.
+
+The interface is styled with Material UI components, the shared theme, and `sx` props; there are no app-specific CSS stylesheets.
