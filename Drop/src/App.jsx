@@ -1,8 +1,6 @@
-import { useEffect } from 'react';
+import { useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
-import { CssBaseline, ThemeProvider } from '@mui/material';
-import { ToastContainer, toast } from 'react-toastify';
-import 'react-toastify/dist/ReactToastify.css';
+import { Alert, CssBaseline, Snackbar, ThemeProvider } from '@mui/material';
 
 import theme from './Theam/Theam';
 import { Provider } from './Context/AppContext';
@@ -17,11 +15,11 @@ import {
   NewRequest,
   Requests,
   TrackRoute,
+  Complaints,
   Profile,
 } from './Pages/Household/HouseholdPages';
 import { SupplierDashboard, History } from './Pages/Supplier/SupplierPages';
 import { AdminDashboard, AdminTable } from './Pages/Admin/AdminPages';
-import './App.css';
 
 function PortalRoute({ role, children }) {
   return (
@@ -33,11 +31,7 @@ function PortalRoute({ role, children }) {
 
 function AppRoutes() {
   const { notice } = useApp();
-
-  useEffect(() => {
-    if (!notice?.message) return;
-    toast[notice.type === 'error' ? 'error' : 'success'](notice.message);
-  }, [notice]);
+  const [dismissedNoticeId, setDismissedNoticeId] = useState(null);
 
   return (
     <>
@@ -102,6 +96,14 @@ function AppRoutes() {
             </PortalRoute>
           }
         />
+        <Route
+          path="/household/complaints"
+          element={
+            <PortalRoute role="household">
+              <Complaints />
+            </PortalRoute>
+          }
+        />
 
         <Route
           path="/supplier"
@@ -158,15 +160,21 @@ function AppRoutes() {
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
 
-      <ToastContainer
-        position="bottom-right"
-        autoClose={3500}
-        newestOnTop
-        closeOnClick
-        pauseOnFocusLoss
-        draggable
-        theme="light"
-      />
+      <Snackbar
+        open={Boolean(notice?.message && notice.id !== dismissedNoticeId)}
+        autoHideDuration={3500}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+        onClose={() => setDismissedNoticeId(notice?.id)}
+      >
+        <Alert
+          severity={notice?.type === 'error' ? 'error' : 'success'}
+          variant="filled"
+          onClose={() => setDismissedNoticeId(notice?.id)}
+          sx={{ width: '100%' }}
+        >
+          {notice?.message}
+        </Alert>
+      </Snackbar>
     </>
   );
 }

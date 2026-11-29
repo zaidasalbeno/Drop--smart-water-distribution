@@ -1,4 +1,4 @@
-import { Paper } from '@mui/material';
+import { Box, Paper, TableCell, TableRow } from '@mui/material';
 import { useApp } from '../../Hooks/useApp';
 import {
   DataTable,
@@ -14,7 +14,7 @@ export function SupplierDashboard() {
   const r = data.requests.filter((x) => x.supplierId === user.id);
   return (
     <Page title={`Welcome, ${user.name}`} subtitle="Your delivery operations at a glance.">
-      <div className="metric-grid">
+      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', md: 'repeat(4, minmax(0, 1fr))' }, gap: 2 }}>
         <Metric
           label="INCOMING REQUESTS"
           value={r.filter((x) => x.status === 'Pending').length}
@@ -39,8 +39,8 @@ export function SupplierDashboard() {
           detail="Business status"
           icon="◉"
         />
-      </div>
-      <Paper className="panel">
+      </Box>
+      <Paper variant="outlined" sx={{ p: { xs: 2, md: 2.5 } }}>
         <SectionTitle
           title="Prioritized requests"
           note="Lowest tank percentage, urgency, then longest wait"
@@ -61,14 +61,14 @@ export function RequestsMini({ rows }) {
   return (
     <DataTable headers={['ORDER', 'HOUSEHOLD', 'VOLUME', 'STATUS']}>
       {rows.map((r) => (
-        <tr key={r.id}>
-          <td>{r.id}</td>
-          <td>{data.users.find((u) => u.id === r.userId)?.name}</td>
-          <td>{r.gallons} gal</td>
-          <td>
+        <TableRow key={r.id}>
+          <TableCell>{r.id}</TableCell>
+          <TableCell>{data.users.find((u) => u.id === r.userId)?.name}</TableCell>
+          <TableCell>{r.gallons} gal</TableCell>
+          <TableCell>
             <Status value={r.status} />
-          </td>
-        </tr>
+          </TableCell>
+        </TableRow>
       ))}
     </DataTable>
   );
@@ -79,15 +79,17 @@ export function History() {
   const rows = data.requests.filter((r) => r.supplierId === user.id && r.status === 'Delivered');
   return (
     <Page title="Delivery history" subtitle="A record of completed deliveries.">
-      <Paper className="panel">
+      <Paper variant="outlined" sx={{ p: { xs: 1, md: 2 } }}>
         <DataTable headers={['ORDER', 'HOUSEHOLD', 'VOLUME', 'DATE']}>
           {rows.map((r) => (
-            <tr key={r.id}>
-              <td>{r.id}</td>
-              <td>{data.users.find((u) => u.id === r.userId)?.name}</td>
-              <td>{r.gallons} gallons</td>
-              <td>{new Date(r.createdAt).toLocaleDateString()}</td>
-            </tr>
+            <TableRow key={r.id}>
+              <TableCell>{r.id}</TableCell>
+              <TableCell>{data.users.find((u) => u.id === r.userId)?.name}</TableCell>
+              <TableCell>{r.gallons} gallons</TableCell>
+              <TableCell>
+                {new Date(r.deliveredAt || r.createdAt).toLocaleDateString()}
+              </TableCell>
+            </TableRow>
           ))}
         </DataTable>
       </Paper>

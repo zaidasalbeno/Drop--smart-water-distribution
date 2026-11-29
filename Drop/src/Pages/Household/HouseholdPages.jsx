@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import {
   Alert,
   Avatar,
+  Box,
   Button,
   Card,
   CardContent,
@@ -12,7 +13,10 @@ import {
   Paper,
   Select,
   Stack,
+  TableCell,
+  TableRow,
   TextField,
+  Typography,
 } from '@mui/material';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useApp } from '../../Hooks/useApp';
@@ -25,13 +29,42 @@ import {
   Status,
 } from '../../components/Shared/DashboardParts';
 import { TankRow } from '../../components/Household/TankRow';
-import { matchSuppliers, prioritizeRequests } from '../../data';
+import {
+  distanceInMiles,
+  isInCurrentMonth,
+  matchSuppliers,
+  prioritizeRequests,
+  setRequestStatus,
+} from '../../data';
+
+const panelSx = { p: { xs: 2, md: 2.5 }, borderColor: 'divider', bgcolor: 'background.paper' };
+const metricGridSx = {
+  display: 'grid',
+  gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', md: 'repeat(4, minmax(0, 1fr))' },
+  gap: 2,
+};
+const dashboardGridSx = {
+  display: 'grid',
+  gridTemplateColumns: { xs: '1fr', md: 'repeat(2, minmax(0, 1fr))' },
+  gap: 2,
+};
+const toolbarSx = {
+  display: 'flex',
+  gap: 1.5,
+  mb: 2,
+  '& > .MuiTextField-root': { minWidth: { xs: 0, sm: 220 }, flex: { xs: 1, sm: 'initial' } },
+};
 
 export function HouseholdDashboard() {
   const { data, user } = useApp();
   const tanks = data.tanks.filter((t) => t.userId === user.id);
   const requests = data.requests.filter((r) => r.userId === user.id);
   const active = requests.filter((r) => ['Pending', 'Accepted', 'In transit'].includes(r.status));
+  const completedThisMonth = requests.filter(
+    (request) =>
+      request.status === 'Delivered' &&
+      isInCurrentMonth(request.deliveredAt || request.createdAt),
+  ).length;
   const total = tanks.reduce((a, t) => a + Number(t.capacity), 0);
   const level = tanks.reduce((a, t) => a + Number(t.level), 0);
   return (
@@ -44,7 +77,7 @@ export function HouseholdDashboard() {
         </Button>
       }
     >
-      <div className="metric-grid">
+      <Box sx={metricGridSx}>
         <Metric
           label="TOTAL WATER"
           value={`${level.toLocaleString()} gal`}
@@ -67,13 +100,13 @@ export function HouseholdDashboard() {
         />
         <Metric
           label="THIS MONTH"
-          value={requests.filter((r) => r.status === 'Delivered').length}
+          value={completedThisMonth}
           detail="Successful deliveries"
           icon="▤"
         />
-      </div>
-      <div className="dashboard-grid">
-        <Paper className="panel">
+      </Box>
+      <Box sx={dashboardGridSx}>
+        <Paper variant="outlined" sx={panelSx}>
           <SectionTitle
             title="Tank overview"
             note="Your household water at a glance"
@@ -86,10 +119,12 @@ export function HouseholdDashboard() {
           {tanks.length ? (
             tanks.map((t) => <TankRow key={t.id} tank={t} />)
           ) : (
-            <div className="empty-box">No tanks yet. Add a tank to start tracking.</div>
+            <Typography variant="body2" color="text.secondary" sx={{ py: 4, textAlign: 'center' }}>
+              No tanks yet. Add a tank to start tracking.
+            </Typography>
           )}
         </Paper>
-        <Paper className="panel">
+        <Paper variant="outlined" sx={panelSx}>
           <SectionTitle
             title="Recent deliveries"
             note="Your latest orders"
@@ -101,28 +136,31 @@ export function HouseholdDashboard() {
           />
           <DataTable headers={['ORDER', 'SUPPLIER', 'STATUS']}>
             {requests.slice(0, 3).map((r) => (
-              <tr key={r.id}>
-                <td>
-                  <b>{r.id}</b>
-                  <small>{r.gallons} gallons</small>
-                </td>
-                <td>{data.suppliers.find((s) => s.id === r.supplierId)?.name || 'Matching'}</td>
-                <td>
+              <TableRow key={r.id}>
+                <TableCell>
+                  <Typography variant="subtitle2">{r.id}</Typography>
+                  <Typography variant="body2" color="text.secondary">{r.gallons} gallons</Typography>
+                </TableCell>
+                <TableCell>{data.suppliers.find((s) => s.id === r.supplierId)?.name || 'Matching'}</TableCell>
+                <TableCell>
                   <Status value={r.status} />
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             ))}
           </DataTable>
         </Paper>
-      </div>
-      <Paper className="tip-banner">
-        <span>✳</span>
-        <div>
-          <b>A little planning goes a long way.</b>
-          <small>
-            Based on your usage, consider scheduling a refill when any tank drops below 30%.
-          </small>
-        </div>
+      </Box>
+      <Paper
+        variant="outlined"
+        sx={{ ...panelSx, display: 'flex', alignItems: 'center', gap: 2, bgcolor: 'primary.light', flexWrap: 'wrap' }}
+      >
+        <Typography aria-hidden="true" color="primary.main" variant="h5">✳</Typography>
+        <Box sx={{ flex: 1, minWidth: 220 }}>
+          <Typography variant="subtitle1">Plan your next refill</Typography>
+          <Typography variant="body2" color="text.secondary">
+            Consider scheduling a refill when a tank drops below 30%.
+          </Typography>
+        </Box>
         <Button component={Link} to="/household/suppliers">
           Find a supplier →
         </Button>
@@ -167,7 +205,7 @@ export function Tanks() {
         </Button>
       }
     >
-      <Paper className="panel">
+      <Paper variant="outlined" sx={panelSx}>
         <SectionTitle
           title="Your tanks"
           note={`${rows.length} tank${rows.length === 1 ? '' : 's'} connected`}
@@ -190,9 +228,9 @@ export function Tanks() {
             />
           ))
         ) : (
-          <div className="empty-box">
+          <Typography variant="body2" color="text.secondary" sx={{ py: 4, textAlign: 'center' }}>
             No tanks yet. Add your first tank to start tracking water.
-          </div>
+          </Typography>
         )}
       </Paper>
       <ModalForm
@@ -214,15 +252,18 @@ export function Suppliers() {
   const [gallons, setGallons] = useState(500);
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState('recommended');
-  const matches = matchSuppliers(data.suppliers, gallons);
+  const matches = matchSuppliers(data.suppliers, gallons, user);
   const matchIds = new Set(matches.map((supplier) => supplier.id));
+  const distanceById = new Map(
+    data.suppliers.map((supplier) => [supplier.id, distanceInMiles(user, supplier)]),
+  );
   const ranked = data.suppliers
     .filter((supplier) => supplier.name.toLowerCase().includes(search.trim().toLowerCase()))
     .sort((a, b) => {
       if (sort === 'recommended' && matchIds.has(a.id) !== matchIds.has(b.id))
         return Number(matchIds.has(b.id)) - Number(matchIds.has(a.id));
       if (sort === 'distance')
-        return Number(a.distance ?? Infinity) - Number(b.distance ?? Infinity);
+        return (distanceById.get(a.id) ?? Infinity) - (distanceById.get(b.id) ?? Infinity);
       if (sort === 'rating') return Number(b.rating || 0) - Number(a.rating || 0);
       return Number(a.price ?? Infinity) - Number(b.price ?? Infinity);
     });
@@ -250,15 +291,18 @@ export function Suppliers() {
       title="Find a supplier"
       subtitle="Browse every local supplier. Check availability and capacity before requesting a delivery."
     >
-      <Paper className="match-banner">
-        <span>✳</span>
-        <div>
-          <b>Smart matching, made simple.</b>
-          <small>
+      <Paper
+        variant="outlined"
+        sx={{ ...panelSx, mb: 2, display: 'flex', alignItems: 'center', gap: 2, bgcolor: 'primary.light', flexWrap: 'wrap' }}
+      >
+        <Typography aria-hidden="true" color="primary.main" variant="h5">✳</Typography>
+        <Box sx={{ flex: 1, minWidth: 220 }}>
+          <Typography variant="subtitle1">Smart matching, made simple.</Typography>
+          <Typography variant="body2" color="text.secondary">
             Suppliers that can fill this order appear first. Paused and undersized suppliers remain
             visible.
-          </small>
-        </div>
+          </Typography>
+        </Box>
         <TextField
           label="Delivery size (gal)"
           type="number"
@@ -268,7 +312,7 @@ export function Suppliers() {
           inputProps={{ min: 1 }}
         />
       </Paper>
-      <div className="toolbar-filter">
+      <Box sx={toolbarSx}>
         <TextField
           size="small"
           placeholder="Search suppliers..."
@@ -280,19 +324,28 @@ export function Suppliers() {
           <MenuItem value="distance">Nearest first</MenuItem>
           <MenuItem value="rating">Top rated</MenuItem>
         </Select>
-      </div>
-      <div className="supplier-grid">
+      </Box>
+      {distanceInMiles(user, user) == null && (
+        <Alert severity="info" sx={{ mb: 2 }}>
+          Add your location in Profile to compare approximate straight-line distance. Without it,
+          eligible suppliers are ordered by price.
+        </Alert>
+      )}
+      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))', lg: 'repeat(3, minmax(0, 1fr))' }, gap: 2 }}>
         {ranked.map((s) => (
-          <Card key={s.id} className="supplier-card">
+          <Card key={s.id} variant="outlined" sx={{ bgcolor: 'background.paper', height: '100%' }}>
             <CardContent>
-              <div className="supplier-card-top">
-                <Avatar>{s.name[0]}</Avatar>
-                <div>
-                  <b>{s.name}</b>
-                  <small>
-                    ★ {s.rating} · {s.distance} mi away
-                  </small>
-                </div>
+              <Stack direction="row" alignItems="center" spacing={1}>
+                <Avatar sx={{ bgcolor: 'primary.light', color: 'primary.dark' }}>{s.name[0]}</Avatar>
+                <Box sx={{ flex: 1, minWidth: 0 }}>
+                  <Typography variant="subtitle2">{s.name}</Typography>
+                  <Typography variant="body2" color="text.secondary">
+                    ★ {s.rating} ·{' '}
+                    {distanceById.get(s.id) == null
+                      ? 'Distance unavailable'
+                      : `${distanceById.get(s.id).toFixed(1)} mi away`}
+                  </Typography>
+                </Box>
                 <Chip
                   size="small"
                   label={s.available ? 'Available' : 'Paused'}
@@ -302,18 +355,26 @@ export function Suppliers() {
                 {s.verified && (
                   <Chip size="small" label="Verified" color="success" variant="outlined" />
                 )}
-              </div>
-              {matches[0]?.id === s.id && <div className="best-match">BEST MATCH</div>}
-              <p>{s.services}</p>
+              </Stack>
+              {matches[0]?.id === s.id && (
+                <Chip label="Best match" size="small" color="primary" sx={{ mt: 1.5 }} />
+              )}
+              <Typography variant="body2" color="text.secondary" sx={{ my: 1.5, minHeight: 44 }}>
+                {s.services || 'No service details provided.'}
+              </Typography>
               <Divider />
-              <div className="supplier-facts">
-                <span>
-                  PRICE / GAL<b>${Number(s.price).toFixed(3)}</b>
-                </span>
-                <span>
-                  AVAILABLE CAPACITY<b>{Number(s.capacity).toLocaleString()} gal</b>
-                </span>
-              </div>
+              <Stack direction="row" justifyContent="space-between" spacing={1} sx={{ py: 1.5 }}>
+                <Typography variant="body2" color="text.secondary">
+                  Price / gal<Typography component="span" variant="subtitle2" sx={{ display: 'block', color: 'text.primary' }}>
+                    ${Number(s.price).toFixed(3)}
+                  </Typography>
+                </Typography>
+                <Typography variant="body2" color="text.secondary" align="right">
+                  Capacity<Typography component="span" variant="subtitle2" sx={{ display: 'block', color: 'text.primary' }}>
+                    {Number(s.capacity).toLocaleString()} gal
+                  </Typography>
+                </Typography>
+              </Stack>
               <Button
                 fullWidth
                 variant="contained"
@@ -330,16 +391,16 @@ export function Suppliers() {
           </Card>
         ))}
         {!ranked.length && (
-          <Paper className="panel empty-box">
+          <Paper variant="outlined" sx={{ ...panelSx, gridColumn: '1 / -1', textAlign: 'center' }}>
             {data.suppliers.length
               ? `No suppliers match: ${search}. Try another search.`
               : 'No suppliers have joined yet. Check back later.'}
           </Paper>
         )}
-      </div>
-      <p className="algorithm-note">
-        Suppliers that can fill your order appear first, ranked by price and distance.
-      </p>
+      </Box>
+      <Typography variant="body2" color="text.secondary">
+        Eligible suppliers are ranked by approximate straight-line distance, then price.
+      </Typography>
     </Page>
   );
 }
@@ -349,7 +410,7 @@ export function NewRequest() {
   const { data, user, patch, setNotice } = useApp();
   const tanks = data.tanks.filter((t) => t.userId === user.id);
   const [vals, setVals] = useState({ tankId: tanks[0]?.id || '', gallons: 500, urgency: 2 });
-  const matches = matchSuppliers(data.suppliers, vals.gallons);
+  const matches = matchSuppliers(data.suppliers, vals.gallons, user);
   const [supplier, setSupplier] = useState('');
   useEffect(() => setSupplier(matches[0]?.id || ''), [vals.gallons, data.suppliers]);
   const submit = (e) => {
@@ -383,7 +444,7 @@ export function NewRequest() {
       title="New delivery request"
       subtitle="Tell us what you need and we'll find the right supplier."
     >
-      <Paper className="panel form-panel">
+      <Paper variant="outlined" sx={{ ...panelSx, width: '100%', maxWidth: 720 }}>
         <form onSubmit={submit}>
           <Stack spacing={2.5}>
             <TextField
@@ -426,7 +487,8 @@ export function NewRequest() {
               <MenuItem value="">Find a supplier automatically</MenuItem>
               {matches.map((s) => (
                 <MenuItem key={s.id} value={s.id}>
-                  {s.name} · ${s.price}/gal · {s.distance} mi
+                  {s.name} · ${s.price}/gal
+                  {s.distanceMiles == null ? '' : ` · ${s.distanceMiles.toFixed(1)} mi`}
                 </MenuItem>
               ))}
             </TextField>
@@ -435,6 +497,11 @@ export function NewRequest() {
                 ? `${matches.length} available supplier match${matches.length === 1 ? '' : 'es'} for this request.`
                 : 'No supplier meets this capacity. You can still submit for admin review.'}
             </Alert>
+            {distanceInMiles(user, user) == null && (
+              <Alert severity="info">
+                Add your location in Profile to rank eligible suppliers by distance.
+              </Alert>
+            )}
             <Stack direction="row" spacing={1}>
               <Button type="button" onClick={() => nav(-1)}>
                 Cancel
@@ -471,7 +538,11 @@ export function Requests({ audience = 'household' }) {
       .includes(query.toLowerCase()),
   );
   const update = (id, status) => {
-    patch('requests', (items) => items.map((r) => (r.id === id ? { ...r, status } : r)));
+    patch('requests', (items) =>
+      items.map((request) =>
+        request.id === id ? setRequestStatus(request, status) : request,
+      ),
+    );
     setNotice(`Request ${id} updated to ${status.toLowerCase()}.`);
   };
   return (
@@ -483,7 +554,7 @@ export function Requests({ audience = 'household' }) {
           : 'Track every delivery request from one place.'
       }
     >
-      <div className="toolbar-filter">
+      <Box sx={toolbarSx}>
         <TextField
           size="small"
           placeholder="Search orders..."
@@ -497,8 +568,8 @@ export function Requests({ audience = 'household' }) {
             </MenuItem>
           ))}
         </Select>
-      </div>
-      <Paper className="panel">
+      </Box>
+      <Paper variant="outlined" sx={panelSx}>
         <DataTable
           headers={
             audience === 'supplier'
@@ -507,23 +578,23 @@ export function Requests({ audience = 'household' }) {
           }
         >
           {rows.map((r) => (
-            <tr key={r.id}>
-              <td>
-                <b>{r.id}</b>
-                <small>{r.gallons} gallons</small>
-              </td>
-              <td>
+            <TableRow key={r.id}>
+              <TableCell>
+                <Typography variant="subtitle2">{r.id}</Typography>
+                <Typography variant="body2" color="text.secondary">{r.gallons} gallons</Typography>
+              </TableCell>
+              <TableCell>
                 {audience === 'supplier'
                   ? data.users.find((u) => u.id === r.userId)?.name
                   : data.suppliers.find((s) => s.id === r.supplierId)?.name || 'Finding match'}
-              </td>
-              <td>{r.address || '—'}</td>
-              {audience === 'supplier' && <td>{r.urgency === 3 ? 'Urgent' : 'Standard'}</td>}
-              <td>
+              </TableCell>
+              <TableCell>{r.address || '—'}</TableCell>
+              {audience === 'supplier' && <TableCell>{r.urgency === 3 ? 'Urgent' : 'Standard'}</TableCell>}
+              <TableCell>
                 <Status value={r.status} />
-              </td>
-              {audience !== 'supplier' && <td>{new Date(r.createdAt).toLocaleDateString()}</td>}
-              <td>
+              </TableCell>
+              {audience !== 'supplier' && <TableCell>{new Date(r.createdAt).toLocaleDateString()}</TableCell>}
+              <TableCell>
                 <Stack direction="row" spacing={0.5}>
                   {audience === 'supplier' && r.status === 'Pending' && (
                     <>
@@ -564,15 +635,15 @@ export function Requests({ audience = 'household' }) {
                     </Select>
                   )}
                 </Stack>
-              </td>
-            </tr>
+              </TableCell>
+            </TableRow>
           ))}
         </DataTable>
       </Paper>
       {audience !== 'supplier' && (
-        <p className="algorithm-note">
+        <Typography variant="body2" color="text.secondary">
           PRIORITY ORDER · Lowest tank water percentage, highest urgency, then longest waiting time.
-        </p>
+        </Typography>
       )}
     </Page>
   );
@@ -584,13 +655,100 @@ export function TrackRoute() {
   const r = data.requests.find((x) => x.id === id && x.userId === user.id);
   return (
     <Page title={`Track ${id}`} subtitle="Delivery progress, updated by your supplier.">
-      <Paper className="panel">
+      <Paper variant="outlined" sx={panelSx}>
         <Status value={r?.status || 'Unknown'} />
-        <h2>{data.suppliers.find((s) => s.id === r?.supplierId)?.name || 'Order not found'}</h2>
-        <p>
+        <Typography variant="h5" sx={{ mt: 1.5 }}>
+          {data.suppliers.find((s) => s.id === r?.supplierId)?.name || 'Order not found'}
+        </Typography>
+        <Typography variant="body1" color="text.secondary" sx={{ mt: 1 }}>
           {r?.gallons} gallons · {r?.address}
-        </p>
-        <p className="algorithm-note">Pending → Accepted → In transit → Delivered</p>
+        </Typography>
+        <Typography variant="body2" color="text.secondary">Pending → Accepted → In transit → Delivered</Typography>
+      </Paper>
+    </Page>
+  );
+}
+
+export function Complaints() {
+  const { data, user, patch, setNotice } = useApp();
+  const [subject, setSubject] = useState('');
+  const [description, setDescription] = useState('');
+  const rows = data.complaints.filter((complaint) => complaint.userId === user.id);
+  const submit = (event) => {
+    event.preventDefault();
+    const cleanSubject = subject.trim();
+    const cleanDescription = description.trim();
+    if (!cleanSubject || !cleanDescription)
+      return setNotice('Add a subject and details before submitting.', 'error');
+    patch('complaints', (items) => [
+      {
+        id: `C-${Date.now().toString().slice(-5)}`,
+        userId: user.id,
+        subject: cleanSubject,
+        description: cleanDescription,
+        status: 'Open',
+        createdAt: new Date().toISOString(),
+      },
+      ...items,
+    ]);
+    setSubject('');
+    setDescription('');
+    setNotice('Your complaint was sent to the DROP team.');
+  };
+
+  return (
+    <Page
+      title="Complaints and support"
+      subtitle="Send an issue to the DROP admin team and follow its status."
+    >
+      <Paper variant="outlined" sx={{ ...panelSx, width: '100%', maxWidth: 720 }}>
+        <SectionTitle
+          title="Submit a complaint"
+          note="Include enough detail for the team to follow up."
+        />
+        <form onSubmit={submit}>
+          <Stack spacing={2}>
+            <TextField
+              required
+              label="Subject"
+              value={subject}
+              onChange={(event) => setSubject(event.target.value)}
+              inputProps={{ maxLength: 100 }}
+            />
+            <TextField
+              required
+              multiline
+              minRows={4}
+              label="What happened?"
+              value={description}
+              onChange={(event) => setDescription(event.target.value)}
+              inputProps={{ maxLength: 1000 }}
+            />
+            <Button type="submit" variant="contained" sx={{ alignSelf: 'flex-start' }}>
+              Send complaint
+            </Button>
+          </Stack>
+        </form>
+      </Paper>
+      <Paper variant="outlined" sx={panelSx}>
+        <SectionTitle title="Your complaints" note="Updates from the admin team appear here." />
+        <DataTable
+          headers={['SUBJECT', 'SUBMITTED', 'STATUS']}
+          empty="You have not submitted a complaint yet."
+        >
+          {rows.map((complaint) => (
+            <TableRow key={complaint.id}>
+              <TableCell>
+                <Typography variant="subtitle2">{complaint.subject}</Typography>
+                <Typography variant="body2" color="text.secondary">{complaint.description}</Typography>
+              </TableCell>
+              <TableCell>{new Date(complaint.createdAt).toLocaleDateString()}</TableCell>
+              <TableCell>
+                <Status value={complaint.status} />
+              </TableCell>
+            </TableRow>
+          ))}
+        </DataTable>
       </Paper>
     </Page>
   );
@@ -599,20 +757,48 @@ export function TrackRoute() {
 export function Profile({ role }) {
   const { data, user, setUser, patch, setNotice } = useApp();
   const person = data.users.find((x) => x.id === user.id) || user;
+  const sup = data.suppliers.find((x) => x.id === user.id);
   const [v, setV] = useState({
     name: person.name,
     email: person.email,
     phone: person.phone || '',
     address: person.address || '',
+    latitude: role === 'supplier' ? (sup?.latitude ?? '') : (person.latitude ?? ''),
+    longitude: role === 'supplier' ? (sup?.longitude ?? '') : (person.longitude ?? ''),
   });
-  const sup = data.suppliers.find((x) => x.id === user.id);
   const [price, setPrice] = useState(sup?.price || 0),
     [capacity, setCapacity] = useState(sup?.capacity || 0),
     [services, setServices] = useState(sup?.services || ''),
     [available, setAvailable] = useState(sup?.available ?? true);
+  const useCurrentLocation = () => {
+    if (!navigator.geolocation)
+      return setNotice('Location is not available in this browser.', 'error');
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) =>
+        setV((current) => ({
+          ...current,
+          latitude: coords.latitude.toFixed(6),
+          longitude: coords.longitude.toFixed(6),
+        })),
+      () => setNotice('Could not read your location. Enter coordinates manually.', 'error'),
+      { enableHighAccuracy: false, timeout: 10000 },
+    );
+  };
   const save = (e) => {
     e.preventDefault();
-    const profile = { ...v, email: v.email.trim().toLowerCase() };
+    const hasLatitude = v.latitude !== '';
+    const hasLongitude = v.longitude !== '';
+    if (hasLatitude !== hasLongitude)
+      return setNotice('Enter both latitude and longitude.', 'error');
+    const latitude = hasLatitude ? Number(v.latitude) : null;
+    const longitude = hasLongitude ? Number(v.longitude) : null;
+    if (
+      hasLatitude &&
+      (!Number.isFinite(latitude) || Math.abs(latitude) > 90 ||
+        !Number.isFinite(longitude) || Math.abs(longitude) > 180)
+    )
+      return setNotice('Enter valid latitude and longitude coordinates.', 'error');
+    const profile = { ...v, email: v.email.trim().toLowerCase(), latitude, longitude };
     if (
       data.users.some(
         (account) =>
@@ -635,6 +821,8 @@ export function Profile({ role }) {
             ? {
                 ...x,
                 name: profile.name,
+                latitude: profile.latitude,
+                longitude: profile.longitude,
                 price: Number(price),
                 capacity: Number(capacity),
                 services,
@@ -650,19 +838,42 @@ export function Profile({ role }) {
       title={role === 'supplier' ? 'Business profile' : 'Your profile'}
       subtitle="Manage your DROP account and service details."
     >
-      <Paper className="panel form-panel">
+      <Paper variant="outlined" sx={{ ...panelSx, width: '100%', maxWidth: 720 }}>
         <form onSubmit={save}>
           <Stack spacing={2}>
             {Object.keys(v).map((k) => (
               <TextField
                 key={k}
                 label={k[0].toUpperCase() + k.slice(1)}
-                type={k === 'email' ? 'email' : k === 'phone' ? 'tel' : 'text'}
+                type={
+                  ['latitude', 'longitude'].includes(k)
+                    ? 'number'
+                    : k === 'email'
+                      ? 'email'
+                      : k === 'phone'
+                        ? 'tel'
+                        : 'text'
+                }
+                inputProps={
+                  k === 'latitude'
+                    ? { step: 'any', min: -90, max: 90 }
+                    : k === 'longitude'
+                      ? { step: 'any', min: -180, max: 180 }
+                      : undefined
+                }
+                helperText={
+                  ['latitude', 'longitude'].includes(k)
+                    ? 'Used to estimate supplier distance.'
+                    : undefined
+                }
                 value={v[k]}
-                onChange={(e) => setV({ ...v, [k]: e.target.value })}
-                required
+                onChange={(e) => setV((current) => ({ ...current, [k]: e.target.value }))}
+                required={!['latitude', 'longitude'].includes(k)}
               />
             ))}
+            <Button type="button" variant="outlined" onClick={useCurrentLocation}>
+              Use current location
+            </Button>
             {role === 'supplier' && (
               <>
                 <TextField

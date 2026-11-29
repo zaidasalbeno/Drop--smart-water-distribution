@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  Box,
   Button,
   Card,
   CardContent,
@@ -9,7 +10,14 @@ import {
   DialogContent,
   DialogTitle,
   MenuItem,
+  Paper,
   Stack,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
   TextField,
   Typography,
 } from '@mui/material';
@@ -17,36 +25,55 @@ import {
 export function Page({ title, subtitle, action, children }) {
   return (
     <>
-      <div className="page-heading">
-        <div>
-          <div className="eyebrow">
-            DROP NETWORK <span>·</span>{' '}
-            {new Date().toLocaleDateString('en-US', {
-              weekday: 'long',
-              month: 'long',
-              day: 'numeric',
-            })}
-          </div>
-          <Typography variant="h4">{title}</Typography>
-          <p>{subtitle}</p>
-        </div>
+      <Stack
+        direction={{ xs: 'column', sm: 'row' }}
+        alignItems={{ sm: 'flex-end' }}
+        justifyContent="space-between"
+        spacing={2}
+        sx={{ mb: 3 }}
+      >
+        <Box>
+          <Typography variant="overline" color="text.secondary" sx={{ fontWeight: 700, letterSpacing: 1.1 }}>
+            DROP NETWORK · {new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+          </Typography>
+          <Typography variant="h4" sx={{ mt: 0.25 }}>{title}</Typography>
+          <Typography variant="body1" color="text.secondary" sx={{ mt: 0.5 }}>{subtitle}</Typography>
+        </Box>
         {action}
-      </div>
-      {children}
+      </Stack>
+      <Stack spacing={2.5}>{children}</Stack>
     </>
   );
 }
 
 export function Metric({ label, value, detail, icon = '◈', tone = '' }) {
   return (
-    <Card className="metric-card">
-      <CardContent>
-        <div className="metric-top">
-          <span>{label}</span>
-          <span className={`metric-icon ${tone}`}>{icon}</span>
-        </div>
-        <strong>{value}</strong>
-        <small>{detail}</small>
+    <Card variant="outlined" sx={{ height: '100%', bgcolor: 'background.paper' }}>
+      <CardContent sx={{ p: { xs: 2, md: 2.5 }, '&:last-child': { pb: { xs: 2, md: 2.5 } } }}>
+        <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={1}>
+          <Typography variant="overline" color="text.secondary" sx={{ fontWeight: 700, lineHeight: 1.3 }}>
+            {label}
+          </Typography>
+          <Box
+            aria-hidden="true"
+            sx={{
+              display: 'grid',
+              placeItems: 'center',
+              width: 36,
+              height: 36,
+              borderRadius: 2,
+              bgcolor: tone === 'amber' ? 'secondary.light' : 'primary.light',
+              color: tone === 'amber' ? 'secondary.dark' : 'primary.dark',
+              fontSize: 18,
+            }}
+          >
+            {icon}
+          </Box>
+        </Stack>
+        <Typography variant="h4" sx={{ mt: 1.5, fontSize: { xs: '1.65rem', md: '1.9rem' } }}>
+          {value}
+        </Typography>
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>{detail}</Typography>
       </CardContent>
     </Card>
   );
@@ -54,63 +81,67 @@ export function Metric({ label, value, detail, icon = '◈', tone = '' }) {
 
 export function SectionTitle({ title, note, action }) {
   return (
-    <div className="section-title">
-      <div>
-        <h3>{title}</h3>
-        {note && <p>{note}</p>}
-      </div>
+    <Stack direction="row" justifyContent="space-between" alignItems="flex-start" spacing={2} sx={{ mb: 2 }}>
+      <Box>
+        <Typography variant="h6" sx={{ fontWeight: 700 }}>{title}</Typography>
+        {note && <Typography variant="body2" color="text.secondary" sx={{ mt: 0.25 }}>{note}</Typography>}
+      </Box>
       {action}
-    </div>
+    </Stack>
   );
 }
 
+const statusColors = {
+  pending: 'warning',
+  accepted: 'info',
+  'in-transit': 'primary',
+  rejected: 'error',
+  suspended: 'error',
+  active: 'success',
+  verified: 'success',
+  delivered: 'success',
+  open: 'warning',
+  resolved: 'success',
+  unavailable: 'default',
+  urgent: 'error',
+  flexible: 'default',
+};
+
 export function Status({ value }) {
-  const type = String(value).toLowerCase().replaceAll(' ', '-');
-  return (
-    <Chip
-      className={`status status-${type}`}
-      size="small"
-      label={
-        <>
-          <i />
-          {value}
-        </>
-      }
-    />
-  );
+  const key = String(value).toLowerCase().replaceAll(' ', '-');
+  return <Chip label={value} size="small" color={statusColors[key] || 'default'} variant="outlined" />;
 }
 
 export function DataTable({ headers, children, empty = 'Nothing to show here yet.' }) {
   const hasRows = Array.isArray(children) ? children.length > 0 : Boolean(children);
   return (
-    <div className="table-scroll">
-      <table className="data-table">
-        <thead>
-          <tr>
-            {headers.map((h) => (
-              <th key={h}>{h}</th>
+    <TableContainer component={Paper} variant="outlined">
+      <Table size="medium" aria-label={headers.join(', ')}>
+        <TableHead sx={{ bgcolor: 'primary.light' }}>
+          <TableRow>
+            {headers.map((header) => (
+              <TableCell key={header} component="th" scope="col">{header}</TableCell>
             ))}
-          </tr>
-        </thead>
-        <tbody>
+          </TableRow>
+        </TableHead>
+        <TableBody>
           {hasRows ? children : (
-            <tr>
-              <td colSpan={headers.length} className="empty">
-                ◌<br />
-                {empty}
-              </td>
-            </tr>
+            <TableRow>
+              <TableCell colSpan={headers.length} align="center" sx={{ py: 5, color: 'text.secondary' }}>
+                <Typography variant="body2">{empty}</Typography>
+              </TableCell>
+            </TableRow>
           )}
-        </tbody>
-      </table>
-    </div>
+        </TableBody>
+      </Table>
+    </TableContainer>
   );
 }
 
 export function ModalForm({ open, onClose, title, fields, initial = {}, onSave }) {
   const [values, setValues] = useState(initial);
-  const save = (e) => {
-    e.preventDefault();
+  const save = (event) => {
+    event.preventDefault();
     onSave(values);
   };
   return (
@@ -119,36 +150,32 @@ export function ModalForm({ open, onClose, title, fields, initial = {}, onSave }
         <DialogTitle>{title}</DialogTitle>
         <DialogContent>
           <Stack spacing={2} sx={{ pt: 1 }}>
-            {fields.map((f) => (
+            {fields.map((field) => (
               <TextField
-                key={f.name}
-                required={f.required !== false}
-                label={f.label}
-                type={f.type || 'text'}
-                select={!!f.options}
-                value={values[f.name] ?? ''}
-                inputProps={f.min !== undefined ? { min: f.min } : undefined}
-                onChange={(e) =>
-                  setValues({
-                    ...values,
-                    [f.name]: f.type === 'number' ? Number(e.target.value) : e.target.value,
-                  })
+                key={field.name}
+                required={field.required !== false}
+                label={field.label}
+                type={field.type || 'text'}
+                select={Boolean(field.options)}
+                value={values[field.name] ?? ''}
+                inputProps={field.min !== undefined ? { min: field.min } : undefined}
+                onChange={(event) =>
+                  setValues((current) => ({
+                    ...current,
+                    [field.name]: field.type === 'number' ? Number(event.target.value) : event.target.value,
+                  }))
                 }
               >
-                {f.options?.map((o) => (
-                  <MenuItem value={o} key={o}>
-                    {o}
-                  </MenuItem>
+                {field.options?.map((option) => (
+                  <MenuItem value={option} key={option}>{option}</MenuItem>
                 ))}
               </TextField>
             ))}
           </Stack>
         </DialogContent>
-        <DialogActions>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
           <Button onClick={onClose}>Cancel</Button>
-          <Button variant="contained" type="submit">
-            Save
-          </Button>
+          <Button variant="contained" type="submit">Save</Button>
         </DialogActions>
       </form>
     </Dialog>

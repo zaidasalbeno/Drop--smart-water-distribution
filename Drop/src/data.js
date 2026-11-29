@@ -45,7 +45,53 @@ export function prioritizeRequests(requests, tanks) {
   );
 }
 
-export function matchSuppliers(suppliers, gallons) {
+export function isInCurrentMonth(value, now = new Date()) {
+  const date = new Date(value);
+  return (
+    Number.isFinite(date.getTime()) &&
+    date.getFullYear() === now.getFullYear() &&
+    date.getMonth() === now.getMonth()
+  );
+}
+
+export function setRequestStatus(request, status, timestamp = new Date().toISOString()) {
+  return {
+    ...request,
+    status,
+    deliveredAt:
+      status === 'Delivered'
+        ? (request.status === 'Delivered' ? request.deliveredAt || timestamp : timestamp)
+        : null,
+  };
+}
+
+export function distanceInMiles(from, to) {
+  const coordinates = [from?.latitude, from?.longitude, to?.latitude, to?.longitude];
+  if (coordinates.some((value) => value == null || value === '')) return null;
+  const [latitude, longitude, targetLatitude, targetLongitude] = coordinates.map(Number);
+  if (
+    ![latitude, longitude, targetLatitude, targetLongitude].every(Number.isFinite) ||
+    Math.abs(latitude) > 90 ||
+    Math.abs(targetLatitude) > 90 ||
+    Math.abs(longitude) > 180 ||
+    Math.abs(targetLongitude) > 180
+  )
+    return null;
+
+  const radians = (degrees) => (degrees * Math.PI) / 180;
+  const latitudeDelta = radians(targetLatitude - latitude);
+  const longitudeDelta = radians(targetLongitude - longitude);
+  const arc = Math.min(
+    1,
+    Math.sin(latitudeDelta / 2) ** 2 +
+    Math.cos(radians(latitude)) *
+      Math.cos(radians(targetLatitude)) *
+      Math.sin(longitudeDelta / 2) ** 2,
+  );
+  return 3958.8 * 2 * Math.atan2(Math.sqrt(arc), Math.sqrt(1 - arc));
+}
+
+export function matchSuppliers(suppliers, gallons, location) {
   const amount = Number(gallons);
   if (!Number.isFinite(amount) || amount <= 0) return [];
   const rankValue = (value) =>
@@ -57,8 +103,13 @@ export function matchSuppliers(suppliers, gallons) {
         Number.isFinite(Number(supplier.capacity)) &&
         Number(supplier.capacity) >= amount,
     )
+    .map((supplier) => ({
+      ...supplier,
+      distanceMiles: distanceInMiles(location, supplier),
+    }))
     .sort(
       (a, b) =>
-        rankValue(a.price) - rankValue(b.price) || rankValue(a.distance) - rankValue(b.distance),
+        (a.distanceMiles ?? Infinity) - (b.distanceMiles ?? Infinity) ||
+        rankValue(a.price) - rankValue(b.price),
     );
 }
